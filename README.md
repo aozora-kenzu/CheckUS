@@ -28,6 +28,10 @@ Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Z
   <a href="https://botsec.dev"><img src="https://badges.botsec.dev/badge/Website-58a6ff?logo=googlechrome&amp;logoColor=white" alt="Website" /></a>
 </p>
 
+<br />
+
+<img src="docs/screenshots/validator.png" alt="CheckUS v1 Main Workspace" width="900" />
+
 </div>
 
 ---
@@ -37,6 +41,18 @@ Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Z
 **CheckUS v1** is a fast, 100% portable Windows desktop application for **bulk email address validation** supporting native DNS MX lookups, **non-sending SMTP Port 25 verification**, and **SOCKS5 proxy routing** (single proxy or rotating proxy pool).
 
 CheckUS verifies mailbox existence at the SMTP envelope layer (`EHLO`/`HELO` -> optional `STARTTLS` -> `MAIL FROM` -> `RCPT TO` -> `RSET` -> `QUIT`) and **strictly never sends `DATA` or any email message body**. Compiled natively on **.NET 10** and **Avalonia UI 12**, it runs as a single portable executable (`CheckUS.exe`) without Administrator privileges (`asInvoker`), Windows Registry edits, or `%AppData%` pollution.
+
+---
+
+## Screenshots
+
+| Bulk Validator & Mailbox Inspector (`Bulk Validator`) | SOCKS5 Proxy & Port 25 (`SOCKS5 & Port 25`) |
+| :---: | :---: |
+| <img src="docs/screenshots/validator.png" alt="Bulk Validator and Mailbox Inspector" /> | <img src="docs/screenshots/proxy.png" alt="SOCKS5 Proxy and Port 25 Diagnostics" /> |
+| **Session History (`Session History`)** | **Live Logs (`Live Logs`)** |
+| <img src="docs/screenshots/history.png" alt="Session History" /> | <img src="docs/screenshots/logs.png" alt="Live Logs" /> |
+| **Engine & SMTP Settings (`Settings`)** | **Collapsible Live Logs Drawer (`Dock Workspace`)** |
+| <img src="docs/screenshots/settings.png" alt="Engine and SMTP Settings" /> | <img src="docs/screenshots/validator-drawer.png" alt="Bulk Validator with Collapsible Live Logs Drawer" /> |
 
 ---
 
