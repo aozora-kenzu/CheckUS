@@ -1,0 +1,16 @@
+dist/
+bin/
+obj/
+.vs/
+data/
+*.db
+.env
+settings.json
+PLAN.md
+REVIEW.md
+RELEASE_NOTES.md
+*.user
+*.suo
+*.log
+TestResults/
+AGENTS.md

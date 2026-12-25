@@ -1,0 +1,1402 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CheckUS.App.ViewModels"
+        xmlns:ctrl="using:CheckUS.App.Controls"
+        x:Class="CheckUS.App.Views.MainWindow"
+        Title="CheckUS — Bulk Email Validator (SMTP Port 25 &amp; SOCKS5)"
+        Icon="avares://CheckUS/Assets/icon.ico"
+        Width="1360"
+        Height="840"
+        MinWidth="1040"
+        MinHeight="680"
+        WindowDecorations="None"
+        ExtendClientAreaToDecorationsHint="False"
+        Background="#0d1117"
+        Classes="smooth-anim">
+
+  <Grid>
+    <!-- ==================== MAIN CHROME ==================== -->
+    <Border x:Name="OuterChromeBorder" BorderBrush="#30363d" BorderThickness="1" Background="#0d1117">
+      <Grid RowDefinitions="38,*,24">
+
+        <!-- ==================== CUSTOM FRAMELESS TITLEBAR (ZED / GITHUB DARK) ==================== -->
+        <Border Grid.Row="0"
+                Background="#161b22"
+                BorderBrush="#30363d"
+                BorderThickness="0,0,0,1"
+                PointerPressed="TitleBar_OnPointerPressed"
+                DoubleTapped="TitleBar_OnDoubleTapped">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <!-- Brand + Version -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" Margin="12,0,0,0" VerticalAlignment="Center">
+              <Image Source="avares://CheckUS/Assets/appicon.png" Width="20" Height="20" />
+              <TextBlock Text="CheckUS" FontSize="13" FontWeight="Bold" Foreground="#e6edf3" VerticalAlignment="Center" />
+              <Border Background="#2458a6ff" BorderBrush="#6658a6ff" BorderThickness="1" CornerRadius="10" Padding="7,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionBadge}" FontSize="10.5" FontWeight="SemiBold" Foreground="#58a6ff" />
+              </Border>
+              <Border Background="#21262d" Width="1" Height="16" Margin="4,0" />
+              <!-- Mode & Route Status Pills -->
+              <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="5" Padding="8,2" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctrl:HugeIcon IconName="mail-validation-01" Width="12" Height="12" Foreground="#3fb950" />
+                  <TextBlock Text="{Binding ActiveDepthBadgeText}" FontSize="11" Foreground="#e6edf3" />
+                </StackPanel>
+              </Border>
+              <Button Classes="btn"
+                      Height="24"
+                      Padding="8,0"
+                      Background="#0d1117"
+                      BorderBrush="#30363d"
+                      Command="{Binding NavigateCommand}"
+                      CommandParameter="ProxyNetwork">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctrl:HugeIcon IconName="shield-key" Width="12" Height="12" Foreground="{Binding ActiveRouteBadgeBrush}" />
+                  <TextBlock Text="{Binding ActiveRouteBadgeText}" FontSize="11" Foreground="{Binding ActiveRouteBadgeBrush}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <!-- Drag Spacer -->
+            <Border Grid.Column="1" Background="Transparent" />
+
+            <!-- Right Titlebar Tools + Window Controls -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <Button Classes="icon-btn"
+                      Classes.active="{Binding IsSidebarOpen}"
+                      Command="{Binding ToggleSidebarCommand}"
+                      ToolTip.Tip="Toggle Left Sidebar (Ctrl+B)">
+                <ctrl:HugeIcon IconName="panel-left" Width="14" Height="14" Foreground="#8b949e" />
+              </Button>
+              <Button Classes="icon-btn"
+                      Classes.active="{Binding IsLogsDrawerOpen}"
+                      Command="{Binding ToggleLogsDrawerCommand}"
+                      ToolTip.Tip="Toggle Live Logs Drawer (Ctrl+J)">
+                <ctrl:HugeIcon IconName="panel-bottom" Width="14" Height="14" Foreground="#8b949e" />
+              </Button>
+              <Button Classes="icon-btn"
+                      Classes.active="{Binding IsInspectorOpen}"
+                      Command="{Binding ToggleInspectorCommand}"
+                      ToolTip.Tip="Toggle Right Inspector (Ctrl+I)">
+                <ctrl:HugeIcon IconName="sliders-horizontal" Width="14" Height="14" Foreground="#8b949e" />
+              </Button>
+              <Button Classes="icon-btn"
+                      Command="{Binding OpenAboutModalCommand}"
+                      ToolTip.Tip="About CheckUS &amp; Updates">
+                <ctrl:HugeIcon IconName="information-circle" Width="14" Height="14" Foreground="#58a6ff" />
+              </Button>
+
+              <Border Background="#30363d" Width="1" Height="16" Margin="6,0,4,0" />
+
+              <Button Classes="win-btn" Click="Minimize_OnClick" ToolTip.Tip="Minimize">
+                <ctrl:HugeIcon IconName="minus-sign" Width="13" Height="13" Foreground="#8b949e" />
+              </Button>
+              <Button x:Name="MaximizeButton" Classes="win-btn" Click="MaximizeRestore_OnClick" ToolTip.Tip="Maximize">
+                <ctrl:HugeIcon x:Name="MaximizeButtonIcon" IconName="square" Width="12" Height="12" Foreground="#8b949e" />
+              </Button>
+              <Button Classes="win-btn win-close" Click="Close_OnClick" ToolTip.Tip="Close CheckUS">
+                <ctrl:HugeIcon IconName="cancel-01" Width="13" Height="13" Foreground="#e6edf3" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- ==================== BODY: SIDEBAR + WORKSPACE + INSPECTOR ==================== -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto">
+
+          <!-- LEFT DOCK SIDEBAR -->
+          <Border Grid.Column="0"
+                  Width="226"
+                  IsVisible="{Binding IsSidebarOpen}"
+                  Background="#161b22"
+                  BorderBrush="#30363d"
+                  BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,*,Auto" Margin="10,12,10,10">
+              <!-- Navigation -->
+              <StackPanel Grid.Row="0" Spacing="4">
+                <TextBlock Text="WORKSPACE" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" Margin="8,0,0,6" />
+
+                <Button Classes="nav-item"
+                        Classes.active="{Binding IsValidatorSection}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="Validator">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <ctrl:HugeIcon IconName="mail-validation-01" Width="15" Height="15" Foreground="#3fb950" />
+                    <TextBlock Text="Bulk Validator" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="nav-item"
+                        Classes.active="{Binding IsProxySection}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="ProxyNetwork">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <ctrl:HugeIcon IconName="shield-key" Width="15" Height="15" Foreground="#bc8cff" />
+                    <TextBlock Text="SOCKS5 &amp; Port 25" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="nav-item"
+                        Classes.active="{Binding IsHistorySection}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="History">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <ctrl:HugeIcon IconName="clock-01" Width="15" Height="15" Foreground="#58a6ff" />
+                    <TextBlock Text="Session History" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="nav-item"
+                        Classes.active="{Binding IsLogsSection}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="Logs">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <ctrl:HugeIcon IconName="computer-terminal-01" Width="15" Height="15" Foreground="#e3b341" />
+                    <TextBlock Text="Live Logs" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="nav-item"
+                        Classes.active="{Binding IsSettingsSection}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="Settings">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <ctrl:HugeIcon IconName="settings-02" Width="15" Height="15" Foreground="#8b949e" />
+                    <TextBlock Text="Settings" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
+              <!-- Spacer -->
+              <Border Grid.Row="1" />
+
+              <!-- Bottom Quick Telemetry Card -->
+              <Border Grid.Row="2" Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="8" Padding="11">
+                <StackPanel Spacing="7">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="SESSION SUMMARY" FontSize="10" FontWeight="SemiBold" Foreground="#7d8590" />
+                    <TextBlock Grid.Column="1" Text="{Binding SpeedText}" FontSize="10.5" Foreground="#58a6ff" />
+                  </Grid>
+                  <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" Height="5" Foreground="#3fb950" Background="#21262d" CornerRadius="3" />
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Valid" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ValidCount}" FontSize="11" FontWeight="SemiBold" Foreground="#3fb950" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Invalid" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding InvalidCount}" FontSize="11" FontWeight="SemiBold" Foreground="#f85149" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Catch-All" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CatchAllCount}" FontSize="11" FontWeight="SemiBold" Foreground="#e3b341" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Risky" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RiskyCount}" FontSize="11" FontWeight="SemiBold" Foreground="#d29922" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Unknown" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding UnknownCount}" FontSize="11" FontWeight="SemiBold" Foreground="#58a6ff" />
+
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Uncheck" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding UncheckedCount}" FontSize="11" FontWeight="SemiBold" Foreground="#8b949e" />
+
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Disposable / Role" FontSize="11" Foreground="#8b949e" />
+                    <TextBlock Grid.Row="6" Grid.Column="1" FontSize="11" FontWeight="SemiBold">
+                      <Run Text="{Binding DisposableCount}" Foreground="#d29922" />
+                      <Run Text=" / " Foreground="#7d8590" />
+                      <Run Text="{Binding RoleBasedCount}" Foreground="#bc8cff" />
+                    </TextBlock>
+                  </Grid>
+                  <Border Background="#21262d" Height="1" Margin="0,2" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctrl:HugeIcon IconName="shield-01" Width="12" Height="12" Foreground="#3fb950" />
+                    <TextBlock Text="Zero-Send Mode Active" FontSize="10.5" Foreground="#3fb950" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+
+          <!-- CENTER WORKSPACE + COLLAPSIBLE BOTTOM LOGS DRAWER -->
+          <Grid Grid.Column="1" RowDefinitions="*,Auto,Auto">
+
+            <!-- MAIN CONTENT AREA -->
+            <Grid Grid.Row="0" Margin="14,12,14,12">
+
+              <!-- ==================== 1. BULK VALIDATOR VIEW ==================== -->
+              <Grid IsVisible="{Binding IsValidatorSection}" RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+                <!-- Action Toolbar -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,0,0,10">
+                  <WrapPanel Orientation="Horizontal" ItemSpacing="5" LineSpacing="6" VerticalAlignment="Center">
+                    <Button Classes="btn btn-compact btn-success"
+                            Command="{Binding StartValidationCommand}"
+                            IsEnabled="{Binding CanStart}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="play" Width="12" Height="12" Foreground="#ffffff" />
+                        <TextBlock Text="Start" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-compact btn-warning"
+                            Command="{Binding TogglePauseResumeCommand}"
+                            IsEnabled="{Binding IsRunning}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="{Binding PauseResumeIcon}" Width="12" Height="12" Foreground="#e3b341" />
+                        <TextBlock Text="{Binding PauseResumeLabel}" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-compact btn-danger"
+                            Command="{Binding StopValidationCommand}"
+                            IsEnabled="{Binding IsRunning}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="stop" Width="12" Height="12" Foreground="#f85149" />
+                        <TextBlock Text="Stop" />
+                      </StackPanel>
+                    </Button>
+
+                    <Border Background="#30363d" Width="1" Height="18" VerticalAlignment="Center" Margin="2,0" />
+
+                    <Button Classes="btn btn-compact" Click="ImportFile_OnClick" IsEnabled="{Binding CanStart}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="upload-01" Width="12" Height="12" Foreground="#58a6ff" />
+                        <TextBlock Text="Import" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-compact" Click="PasteClipboard_OnClick" IsEnabled="{Binding CanStart}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="copy-01" Width="12" Height="12" Foreground="#8b949e" />
+                        <TextBlock Text="Paste" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-compact" Command="{Binding LoadSampleEmailsCommand}" IsEnabled="{Binding CanStart}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="flash" Width="12" Height="12" Foreground="#e3b341" />
+                        <TextBlock Text="Sample" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-compact" Command="{Binding RequestClearResultsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="delete-02" Width="12" Height="12" Foreground="#f85149" />
+                        <TextBlock Text="Clear" Foreground="#f85149" />
+                      </StackPanel>
+                    </Button>
+                  </WrapPanel>
+
+                  <!-- Right Export Actions -->
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Top">
+                    <Button Classes="btn btn-compact">
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuItem Header="Export Valid (.txt)" Command="{Binding ExportValidTxtCommand}" />
+                          <MenuItem Header="Export Invalid (.txt)" Command="{Binding ExportInvalidTxtCommand}" />
+                          <MenuItem Header="Export Catch-All (.txt)" Command="{Binding ExportCatchAllTxtCommand}" />
+                          <MenuItem Header="Export Risky (.txt)" Command="{Binding ExportRiskyTxtCommand}" />
+                          <MenuItem Header="Export Unknown (.txt)" Command="{Binding ExportUnknownTxtCommand}" />
+                          <MenuItem Header="Export Uncheck (.txt)" Command="{Binding ExportUncheckTxtCommand}" />
+                          <MenuItem Header="Export Filtered (.txt)" Command="{Binding ExportFilteredTxtCommand}" />
+                          <Separator />
+                          <MenuItem Header="Export Split All by Status (.txt folder)" Command="{Binding ExportSplitTxtCommand}" />
+                          <Separator />
+                          <MenuItem Header="Export Filtered (.csv)" Command="{Binding ExportFilteredCsvCommand}" />
+                          <MenuItem Header="Export Unknown (.csv)" Command="{Binding ExportUnknownCsvCommand}" />
+                          <MenuItem Header="Export Uncheck (.csv)" Command="{Binding ExportUncheckCsvCommand}" />
+                          <MenuItem Header="Export All (.csv)" Command="{Binding ExportAllCsvCommand}" />
+                          <MenuItem Header="Export All with Transcripts (.json)" Command="{Binding ExportAllJsonCommand}" />
+                          <Separator />
+                          <MenuItem Header="Open data/exports/ Folder" Command="{Binding OpenExportsFolderCommand}" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="download-01" Width="12" Height="12" Foreground="#3fb950" />
+                        <TextBlock Text="Export" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="btn btn-compact"
+                            Command="{Binding ExportFilteredCsvCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="download-01" Width="12" Height="12" Foreground="#58a6ff" />
+                        <TextBlock Text="CSV" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="btn btn-compact"
+                            Command="{Binding ExportAllJsonCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="file-01" Width="12" Height="12" Foreground="#bc8cff" />
+                        <TextBlock Text="JSON" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+
+                <!-- Bulk Input Card (Collapsible & Responsive at MinWidth) -->
+                <Border Grid.Row="1" Classes="card" Margin="0,0,0,10" Padding="12">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <WrapPanel Grid.Column="0" Orientation="Horizontal" ItemSpacing="10" LineSpacing="6" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <ctrl:HugeIcon IconName="mail-01" Width="14" Height="14" Foreground="#58a6ff" />
+                          <TextBlock Text="Bulk Email Input" FontWeight="SemiBold" FontSize="12.5" Foreground="#e6edf3" VerticalAlignment="Center" />
+                          <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding InputSummaryText}" FontSize="11" Foreground="#8b949e" />
+                          </Border>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <TextBlock Text="Mode:" FontSize="11.5" Foreground="#8b949e" VerticalAlignment="Center" />
+                          <ComboBox SelectedIndex="{Binding SelectedDepthIndex}" MinWidth="196" FontSize="11.5">
+                            <ComboBoxItem Content="Layer 1: Syntax Only" />
+                            <ComboBoxItem Content="Layer 2: Syntax + DNS MX" />
+                            <ComboBoxItem Content="Layer 3: Full SMTP :25" />
+                          </ComboBox>
+                        </StackPanel>
+                      </WrapPanel>
+
+                      <Button Grid.Column="1" Classes="btn" Height="30" Padding="10,0" VerticalAlignment="Top" Command="{Binding ToggleInputPanelCommand}">
+                        <TextBlock Text="{Binding ToggleInputLabel}" FontSize="11" />
+                      </Button>
+                    </Grid>
+
+                    <TextBox IsVisible="{Binding IsInputPanelExpanded}"
+                             Text="{Binding BulkInputText}"
+                             IsReadOnly="{Binding IsRunning}"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             Height="94"
+                             VerticalContentAlignment="Top"
+                             PlaceholderText="Paste bulk email addresses here (one per line, CSV, semicolon, or tab-separated)... No email will ever be sent." />
+                  </StackPanel>
+                </Border>
+
+                <!-- KPI Metric Strip -->
+                <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="8" Margin="0,0,0,10">
+                  <Border Grid.Column="0" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="PROCESSED" FontSize="10" Foreground="#7d8590" />
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding ProcessedCount}" FontSize="17" FontWeight="Bold" Foreground="#58a6ff" />
+                        <TextBlock Text="/" FontSize="14" Foreground="#7d8590" VerticalAlignment="Bottom" />
+                        <TextBlock Text="{Binding TotalCount}" FontSize="14" Foreground="#8b949e" VerticalAlignment="Bottom" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="1" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="VALID" FontSize="10" Foreground="#7d8590" />
+                      <TextBlock Text="{Binding ValidCount}" FontSize="17" FontWeight="Bold" Foreground="#3fb950" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="2" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="INVALID" FontSize="10" Foreground="#7d8590" />
+                      <TextBlock Text="{Binding InvalidCount}" FontSize="17" FontWeight="Bold" Foreground="#f85149" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="3" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="CATCH-ALL" FontSize="10" Foreground="#7d8590" />
+                      <TextBlock Text="{Binding CatchAllCount}" FontSize="17" FontWeight="Bold" Foreground="#e3b341" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="4" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="UNKNOWN" FontSize="10" Foreground="#7d8590" />
+                      <TextBlock Text="{Binding UnknownCount}" FontSize="17" FontWeight="Bold" Foreground="#58a6ff" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Grid.Column="5" Classes="card" Padding="10,8">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="UNCHECK" FontSize="10" Foreground="#7d8590" />
+                      <TextBlock Text="{Binding UncheckedCount}" FontSize="17" FontWeight="Bold" Foreground="#8b949e" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <!-- Search & Status Filter Strip -->
+                <Grid Grid.Row="3" ColumnDefinitions="200,*" ColumnSpacing="10" Margin="0,0,0,8">
+                  <TextBox Grid.Column="0"
+                           Text="{Binding SearchQuery}"
+                           PlaceholderText="Search email, domain, MX..." />
+
+                  <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="5" VerticalAlignment="Center">
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterAll}" Command="{Binding SetStatusFilterCommand}" CommandParameter="All" Content="All" Foreground="#e6edf3" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterValid}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Valid" Content="Valid" Foreground="#3fb950" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterInvalid}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Invalid" Content="Invalid" Foreground="#f85149" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterCatchAll}" Command="{Binding SetStatusFilterCommand}" CommandParameter="CatchAll" Content="Catch-All" Foreground="#e3b341" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterDisposable}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Disposable" Content="Disposable" Foreground="#d29922" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterRole}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Role" Content="Role" Foreground="#bc8cff" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterRisky}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Risky" Content="Risky" Foreground="#d29922" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterUnknown}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Unknown" Content="Unknown" Foreground="#58a6ff" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsFilterUncheck}" Command="{Binding SetStatusFilterCommand}" CommandParameter="Uncheck" Content="Uncheck" Foreground="#8b949e" />
+                  </WrapPanel>
+                </Grid>
+
+                <!-- Results Table Card -->
+                <Border Grid.Row="4" Background="#161b22" BorderBrush="#30363d" BorderThickness="1" CornerRadius="8">
+                  <Grid RowDefinitions="32,*,Auto">
+                    <!-- Table Header -->
+                    <Border Grid.Row="0" Background="#0d1117" BorderBrush="#30363d" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="10,0">
+                      <Grid ColumnDefinitions="104,2.2*,48,1.5*,2.1*,98,58">
+                        <TextBlock Grid.Column="0" Text="STATUS" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="EMAIL ADDRESS" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="SCORE" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="MX HOST" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="SMTP / REASON" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="5" Text="ROUTE" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="6" Text="TIME" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                      </Grid>
+                    </Border>
+
+                    <!-- Virtualized Rows -->
+                    <ListBox Grid.Row="1"
+                             Classes="results-list"
+                             ItemsSource="{Binding FilteredResults}"
+                             SelectedItem="{Binding SelectedResult}"
+                             Margin="4">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EmailResultItemViewModel">
+                          <Border Padding="6,6" BorderBrush="#21262d" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="104,2.2*,48,1.5*,2.1*,98,58">
+                              <!-- Status Badge -->
+                              <Border Grid.Column="0"
+                                      Background="{Binding StatusBackground}"
+                                      BorderBrush="{Binding StatusBorder}"
+                                      BorderThickness="1"
+                                      CornerRadius="4"
+                                      Padding="6,2"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                  <ctrl:HugeIcon IconName="{Binding StatusIcon}" Width="11" Height="11" Foreground="{Binding StatusForeground}" />
+                                  <TextBlock Text="{Binding StatusText}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding StatusForeground}" />
+                                </StackPanel>
+                              </Border>
+
+                              <TextBlock Grid.Column="1" Text="{Binding Email}" FontSize="11.5" Foreground="#e6edf3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                              <TextBlock Grid.Column="2" Text="{Binding Score}" FontSize="11.5" FontWeight="SemiBold" Foreground="{Binding StatusForeground}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="3" Text="{Binding MxHost}" FontSize="11" Foreground="#8b949e" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                              <TextBlock Grid.Column="4" Text="{Binding Reason}" FontSize="11" Foreground="#8b949e" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                              <TextBlock Grid.Column="5" Text="{Binding ProxyUsed}" FontSize="10.5" Foreground="{Binding RouteBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,6,0" />
+                              <TextBlock Grid.Column="6" Text="{Binding DurationText}" FontSize="11" Foreground="#7d8590" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Empty Table State -->
+                    <StackPanel Grid.Row="1"
+                                IsVisible="{Binding !HasFilteredResults}"
+                                IsHitTestVisible="False"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="7"
+                                Margin="24">
+                      <ctrl:HugeIcon IconName="mail-validation-01" Width="28" Height="28" Foreground="#30363d" HorizontalAlignment="Center" />
+                      <TextBlock Text="{Binding ResultsEmptyTitle}" FontSize="13" FontWeight="SemiBold" Foreground="#8b949e" HorizontalAlignment="Center" />
+                      <TextBlock Text="{Binding ResultsEmptyHint}" FontSize="11.5" Foreground="#7d8590" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
+                    </StackPanel>
+
+                    <!-- Quick Output Bar (Valid / Unknown / Uncheck / Split TXT) -->
+                    <Border Grid.Row="2"
+                            Background="#0d1117"
+                            BorderBrush="#30363d"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,8,8"
+                            MinHeight="36"
+                            Padding="10,5">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding ResultsSummaryText}"
+                                   FontSize="11"
+                                   Foreground="#8b949e"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+
+                        <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="5" LineSpacing="4" VerticalAlignment="Center">
+                          <TextBlock Text="Output:" FontSize="10.5" Foreground="#7d8590" VerticalAlignment="Center" Margin="0,0,2,0" />
+                          <Button Classes="btn btn-compact"
+                                  Height="25"
+                                  Padding="8,0"
+                                  Command="{Binding ExportValidTxtCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <ctrl:HugeIcon IconName="download-01" Width="11" Height="11" Foreground="#3fb950" />
+                              <TextBlock Text="Valid TXT" FontSize="10.5" Foreground="#3fb950" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="btn btn-compact"
+                                  Height="25"
+                                  Padding="8,0"
+                                  Command="{Binding ExportUnknownTxtCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <ctrl:HugeIcon IconName="help-circle" Width="11" Height="11" Foreground="#58a6ff" />
+                              <TextBlock Text="Unknown TXT" FontSize="10.5" Foreground="#58a6ff" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="btn btn-compact"
+                                  Height="25"
+                                  Padding="8,0"
+                                  Command="{Binding ExportUncheckTxtCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <ctrl:HugeIcon IconName="clock-01" Width="11" Height="11" Foreground="#8b949e" />
+                              <TextBlock Text="Uncheck TXT" FontSize="10.5" Foreground="#e6edf3" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="btn btn-compact"
+                                  Height="25"
+                                  Padding="8,0"
+                                  Command="{Binding ExportSplitTxtCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                              <ctrl:HugeIcon IconName="folder-01" Width="11" Height="11" Foreground="#bc8cff" />
+                              <TextBlock Text="Split TXT" FontSize="10.5" Foreground="#bc8cff" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="icon-btn"
+                                  Width="25"
+                                  Height="25"
+                                  Command="{Binding OpenExportsFolderCommand}"
+                                  ToolTip.Tip="Open data/exports/ Folder">
+                            <ctrl:HugeIcon IconName="external-link" Width="12" Height="12" Foreground="#8b949e" />
+                          </Button>
+                        </WrapPanel>
+                      </Grid>
+                    </Border>
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <!-- ==================== 2. SOCKS5 PROXY & PORT 25 NETWORK VIEW ==================== -->
+              <ScrollViewer IsVisible="{Binding IsProxySection}" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" MaxWidth="980" HorizontalAlignment="Stretch" Margin="0,0,6,12">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <ctrl:HugeIcon Grid.Column="0" IconName="shield-key" Width="20" Height="20" Foreground="#bc8cff" VerticalAlignment="Top" Margin="0,2,0,0" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="SOCKS5 Proxy &amp; SMTP Port 25 Network Routing" FontSize="15" FontWeight="Bold" Foreground="#e6edf3" TextWrapping="Wrap" />
+                      <TextBlock Text="Route SMTP Port 25 verification probes through a single SOCKS5 proxy or rotating proxy pool (RFC 1928 / RFC 1929). Credentials are encrypted locally using Windows DPAPI."
+                                 FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- SOCKS5 Config Card -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="12">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="SOCKS5 Routing Mode" FontSize="12" FontWeight="SemiBold" Foreground="#e6edf3" />
+                          <ComboBox SelectedIndex="{Binding SelectedProxyModeIndex}" MinWidth="320" HorizontalAlignment="Left">
+                            <ComboBoxItem Content="Disabled (Direct Outbound TCP Port 25)" />
+                            <ComboBoxItem Content="Single SOCKS5 Proxy (Host + Port + Auth)" />
+                            <ComboBoxItem Content="Rotate SOCKS5 Proxy Pool (Round-Robin)" />
+                          </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                          <Border IsVisible="{Binding HasUnsavedSettings}"
+                                  Background="#26e3b341"
+                                  BorderBrush="#66e3b341"
+                                  BorderThickness="1"
+                                  CornerRadius="10"
+                                  Padding="8,2"
+                                  VerticalAlignment="Center">
+                            <TextBlock Text="Unsaved changes" FontSize="10.5" FontWeight="SemiBold" Foreground="#e3b341" />
+                          </Border>
+                          <Button Classes="btn btn-primary" Command="{Binding SaveSettingsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <ctrl:HugeIcon IconName="tick-02" Width="13" Height="13" Foreground="#ffffff" />
+                              <TextBlock Text="Save Network &amp; Proxy" />
+                            </StackPanel>
+                          </Button>
+                        </StackPanel>
+                      </Grid>
+
+                      <!-- Single SOCKS5 Proxy Fields -->
+                      <Border IsVisible="{Binding IsSingleProxyMode}" Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <Grid ColumnDefinitions="2*,110,1.5*,1.7*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                          <TextBlock Grid.Row="0" Grid.Column="0" Text="SOCKS5 Host / IP" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                          <TextBlock Grid.Row="0" Grid.Column="1" Text="Port" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                          <TextBlock Grid.Row="0" Grid.Column="2" Text="Username (Optional)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                          <TextBlock Grid.Row="0" Grid.Column="3" Text="Password (DPAPI Encrypted)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+
+                          <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Socks5Host}" PlaceholderText="e.g. 127.0.0.1 or proxy.example.com" />
+                          <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Socks5Port}" PlaceholderText="1080" />
+                          <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Socks5Username}" PlaceholderText="Optional" />
+                          <Grid Grid.Row="1" Grid.Column="3" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <TextBox Grid.Column="0"
+                                     Text="{Binding Socks5Password}"
+                                     PasswordChar="*"
+                                     RevealPassword="{Binding RevealSocks5Password}"
+                                     PlaceholderText="Optional" />
+                            <Button Grid.Column="1"
+                                    Classes="icon-btn"
+                                    Command="{Binding ToggleRevealPasswordCommand}"
+                                    ToolTip.Tip="Toggle Password Visibility">
+                              <ctrl:HugeIcon IconName="{Binding PasswordRevealIcon}" Width="14" Height="14" Foreground="#8b949e" />
+                            </Button>
+                          </Grid>
+                        </Grid>
+                      </Border>
+
+                      <!-- Rotating Proxy Pool Editor -->
+                      <Border IsVisible="{Binding IsPoolProxyMode}" Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="SOCKS5 Proxy Pool (One per line, DPAPI encrypted in data/settings.json)" FontSize="11.5" FontWeight="SemiBold" Foreground="#e6edf3" />
+                          <TextBlock Text="Supported formats: host:port | host:port:user:pass | socks5://user:pass@host:port | socks5h://host:port" FontSize="11" Foreground="#7d8590" />
+                          <TextBox Text="{Binding Socks5ProxyPoolText}"
+                                   AcceptsReturn="True"
+                                   Height="110"
+                                   VerticalContentAlignment="Top"
+                                   PlaceholderText="127.0.0.1:1080&#x0a;socks5://user:pass@proxy1.example.com:1080&#x0a;proxy2.example.com:1080:user:pass" />
+                        </StackPanel>
+                      </Border>
+
+                      <!-- SOCKS5 Advanced Options -->
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="18" LineSpacing="8">
+                        <CheckBox IsChecked="{Binding Socks5ResolveHostnameRemotely}" Content="Resolve MX hostname remotely (ATYP 0x03)" />
+                        <CheckBox IsChecked="{Binding Socks5FallbackToDirectOnError}" Content="Fallback to Direct TCP if proxy fails" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <TextBlock Text="Proxy Timeout (s):" FontSize="11.5" Foreground="#8b949e" VerticalAlignment="Center" />
+                          <TextBox Text="{Binding Socks5TimeoutSeconds}" Width="68" />
+                        </StackPanel>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Live Port 25 & SOCKS5 Diagnostic Card -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctrl:HugeIcon IconName="activity-01" Width="15" Height="15" Foreground="#58a6ff" />
+                        <TextBlock Text="SMTP Port 25 &amp; SOCKS5 Connectivity Diagnostics" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      </StackPanel>
+                      <TextBlock Text="Many residential ISPs block outbound Port 25. Test direct reachability or verify your SOCKS5 tunnel against a real MX server (reads 220 banner and immediately sends QUIT)."
+                                 FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap" />
+
+                      <Grid ColumnDefinitions="*,100,Auto,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding DiagnosticTargetHost}" PlaceholderText="gmail-smtp-in.l.google.com" />
+                        <TextBox Grid.Column="1" Text="{Binding DiagnosticTargetPort}" PlaceholderText="25" />
+                        <Button Grid.Column="2" Classes="btn" Command="{Binding TestDirectPort25Command}" IsEnabled="{Binding !IsTestingNetwork}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:HugeIcon IconName="wifi-01" Width="13" Height="13" Foreground="#58a6ff" />
+                            <TextBlock Text="Test Direct :25" />
+                          </StackPanel>
+                        </Button>
+                        <Button Grid.Column="3" Classes="btn btn-primary" Command="{Binding TestSocks5ProxyCommand}" IsEnabled="{Binding !IsTestingNetwork}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:HugeIcon IconName="shield-key" Width="13" Height="13" Foreground="#ffffff" />
+                            <TextBlock Text="Test SOCKS5 :25" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+
+                      <Border Classes="console-box">
+                        <TextBlock Text="{Binding NetworkDiagnosticSummary}"
+                                   Foreground="{Binding NetworkDiagnosticBrush}"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap" />
+                      </Border>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- DNS MX Resolver Card -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctrl:HugeIcon IconName="globe-02" Width="15" Height="15" Foreground="#3fb950" />
+                        <TextBlock Text="Native DNS MX Resolver (RFC 1035)" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      </StackPanel>
+                      <Grid ColumnDefinitions="2*,130,130" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Custom DNS Servers (comma-separated IPs)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="DNS Timeout (s)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="MX Cache TTL (m)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+
+                        <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding CustomDnsServers}" PlaceholderText="1.1.1.1, 8.8.8.8, 9.9.9.9" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DnsTimeoutSeconds}" />
+                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding MxCacheTtlMinutes}" />
+                      </Grid>
+                      <CheckBox IsChecked="{Binding FallbackToARecord}">
+                        <TextBlock Text="Fallback to A / AAAA record when no MX record exists (RFC 5321 Section 5.1)" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+
+              <!-- ==================== 3. SESSION HISTORY VIEW ==================== -->
+              <Grid IsVisible="{Binding IsHistorySection}" RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctrl:HugeIcon IconName="clock-01" Width="18" Height="18" Foreground="#58a6ff" />
+                    <TextBlock Text="Saved Validation Sessions (data/sessions/)" FontSize="14.5" FontWeight="Bold" Foreground="#e6edf3" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="btn" Command="{Binding OpenExportsFolderCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctrl:HugeIcon IconName="folder-01" Width="13" Height="13" Foreground="#e3b341" />
+                        <TextBlock Text="Open Exports" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="btn" Command="{Binding RefreshSavedSessionsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctrl:HugeIcon IconName="refresh" Width="13" Height="13" Foreground="#58a6ff" />
+                        <TextBlock Text="Refresh" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1" Classes="card" Padding="8">
+                  <Grid>
+                    <ListBox Classes="results-list" ItemsSource="{Binding SavedSessions}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,6">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                              <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                                <TextBlock FontSize="11" Foreground="#8b949e" TextWrapping="Wrap">
+                                  <Run Text="Mode: " />
+                                  <Run Text="{Binding ModeSummary}" Foreground="#58a6ff" />
+                                  <Run Text="  |  Total: " />
+                                  <Run Text="{Binding TotalCount}" Foreground="#e6edf3" />
+                                  <Run Text="  |  Valid: " />
+                                  <Run Text="{Binding ValidCount}" Foreground="#3fb950" />
+                                  <Run Text="  |  Invalid: " />
+                                  <Run Text="{Binding InvalidCount}" Foreground="#f85149" />
+                                  <Run Text="  |  Catch-All: " />
+                                  <Run Text="{Binding CatchAllCount}" Foreground="#e3b341" />
+                                  <Run Text="  |  Risky: " />
+                                  <Run Text="{Binding RiskyCount}" Foreground="#d29922" />
+                                  <Run Text="  |  Disposable: " />
+                                  <Run Text="{Binding DisposableCount}" Foreground="#d29922" />
+                                  <Run Text="  |  Role: " />
+                                  <Run Text="{Binding RoleBasedCount}" Foreground="#bc8cff" />
+                                  <Run Text="  |  Unknown: " />
+                                  <Run Text="{Binding UnknownCount}" Foreground="#58a6ff" />
+                                  <Run Text="  |  Uncheck: " />
+                                  <Run Text="{Binding UncheckedCount}" Foreground="#8b949e" />
+                                </TextBlock>
+                              </StackPanel>
+                              <Button Grid.Column="1"
+                                      Classes="btn btn-primary"
+                                      Command="{Binding $parent[Window].DataContext.LoadSessionCommand}"
+                                      CommandParameter="{Binding}">
+                                <TextBlock Text="Load" />
+                              </Button>
+                              <Button Grid.Column="2"
+                                      Classes="icon-btn"
+                                      Command="{Binding $parent[Window].DataContext.RequestDeleteSessionCommand}"
+                                      CommandParameter="{Binding}"
+                                      ToolTip.Tip="Delete Session">
+                                <ctrl:HugeIcon IconName="delete-02" Width="14" Height="14" Foreground="#f85149" />
+                              </Button>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel IsVisible="{Binding !HasSavedSessions}"
+                                IsHitTestVisible="False"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="7">
+                      <ctrl:HugeIcon IconName="clock-01" Width="28" Height="28" Foreground="#30363d" HorizontalAlignment="Center" />
+                      <TextBlock Text="No saved validation sessions yet" FontSize="13" FontWeight="SemiBold" Foreground="#8b949e" HorizontalAlignment="Center" />
+                      <TextBlock Text="Completed bulk runs are automatically saved to data/sessions/ for quick reload." FontSize="11.5" Foreground="#7d8590" TextAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <!-- ==================== 4. LIVE LOGS FULL VIEW ==================== -->
+              <Grid IsVisible="{Binding IsLogsSection}" RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="255,*,Auto" ColumnSpacing="10" Margin="0,0,0,10">
+                  <TextBox Grid.Column="0" Text="{Binding LogSearchQuery}" PlaceholderText="Search logs, SMTP, SOCKS5..." />
+                  <WrapPanel Grid.Column="1" Orientation="Horizontal" ItemSpacing="6" LineSpacing="5" VerticalAlignment="Center">
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterAll}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="ALL" Content="ALL" Foreground="#e6edf3" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterSmtp}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="SMTP" Content="SMTP" Foreground="#58a6ff" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterProxy}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="PROXY" Content="PROXY" Foreground="#bc8cff" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterOk}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="OK" Content="OK" Foreground="#3fb950" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterWarn}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="WARN" Content="WARN" Foreground="#e3b341" />
+                    <Button Classes="pill-btn" Classes.selected="{Binding IsLogFilterError}" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="ERROR" Content="ERROR" Foreground="#f85149" />
+                  </WrapPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="btn" Command="{Binding OpenLogsFolderCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctrl:HugeIcon IconName="folder-01" Width="13" Height="13" Foreground="#e3b341" />
+                        <TextBlock Text="data/logs" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="btn" Command="{Binding ClearLogsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctrl:HugeIcon IconName="delete-02" Width="13" Height="13" Foreground="#f85149" />
+                        <TextBlock Text="Clear" Foreground="#f85149" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1" Classes="console-box" Padding="6">
+                  <Grid>
+                    <ListBox x:Name="FullLogsListBox" Classes="results-list" ItemsSource="{Binding FilteredLogs}">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LogRowViewModel">
+                          <Grid ColumnDefinitions="86,62,84,*" Margin="4,2">
+                            <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontSize="11" Foreground="#7d8590" />
+                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding LevelBrush}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Source}" FontSize="11" Foreground="#8b949e" />
+                            <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="11" Foreground="#e6edf3" TextWrapping="Wrap" />
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel IsVisible="{Binding !HasFilteredLogs}"
+                                IsHitTestVisible="False"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="6">
+                      <ctrl:HugeIcon IconName="computer-terminal-01" Width="24" Height="24" Foreground="#30363d" HorizontalAlignment="Center" />
+                      <TextBlock Text="No log entries match the current filter" FontSize="12" Foreground="#7d8590" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </Grid>
+
+              <!-- ==================== 5. SETTINGS VIEW ==================== -->
+              <ScrollViewer IsVisible="{Binding IsSettingsSection}" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" MaxWidth="980" HorizontalAlignment="Stretch" Margin="0,0,6,12">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <ctrl:HugeIcon Grid.Column="0" IconName="settings-02" Width="20" Height="20" Foreground="#58a6ff" VerticalAlignment="Top" Margin="0,2,0,0" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="Engine, SMTP Port 25 &amp; Application Settings" FontSize="15" FontWeight="Bold" Foreground="#e6edf3" TextWrapping="Wrap" />
+                        <TextBlock Text="All settings are stored portably in data/settings.json alongside CheckUS.exe." FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Border IsVisible="{Binding HasUnsavedSettings}"
+                              Background="#26e3b341"
+                              BorderBrush="#66e3b341"
+                              BorderThickness="1"
+                              CornerRadius="10"
+                              Padding="8,2"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="Unsaved changes" FontSize="10.5" FontWeight="SemiBold" Foreground="#e3b341" />
+                      </Border>
+                      <Button Classes="btn btn-primary" Command="{Binding SaveSettingsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <ctrl:HugeIcon IconName="tick-02" Width="13" Height="13" Foreground="#ffffff" />
+                          <TextBlock Text="Save Settings" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+
+                  <!-- SMTP Port 25 Settings -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="SMTP Port 25 Zero-Send Probe" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      <Grid ColumnDefinitions="110,120,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="SMTP Port" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Timeout (s)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="HELO / EHLO Domain" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="3" Text="MAIL FROM Probe Address" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+
+                        <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding SmtpPort}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SmtpTimeoutSeconds}" />
+                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding HeloDomain}" />
+                        <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding MailFromAddress}" />
+                      </Grid>
+
+                      <StackPanel Spacing="6">
+                        <CheckBox IsChecked="{Binding UseStartTls}">
+                          <TextBlock Text="Use STARTTLS when advertised by MX server" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding AllowInvalidTlsCertificate}">
+                          <TextBlock Text="Allow self-signed / mismatched MX TLS certificates" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding EnableCatchAllDetection}">
+                          <TextBlock Text="Detect Catch-All / Accept-All domains (cached per domain)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="6">
+                          <CheckBox IsChecked="{Binding RetryGreylisted}" VerticalAlignment="Center">
+                            <TextBlock Text="Auto-retry temporary 4xx Greylisted responses" TextWrapping="Wrap" />
+                          </CheckBox>
+                          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="Greylist Retry Delay (ms):" FontSize="11.5" Foreground="#8b949e" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding GreylistRetryDelayMs}" Width="90" />
+                          </StackPanel>
+                        </WrapPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Performance & Rate Limiting -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="Concurrency &amp; Per-Domain Rate Limiting" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Global Worker Concurrency (1-64)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Per-Domain Concurrency (1-16)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Per-Domain Delay (ms)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+
+                        <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding MaxConcurrency}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PerDomainConcurrency}" />
+                        <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding PerDomainDelayMs}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Hygiene Rules -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="Hygiene, Disposable &amp; Whitelist Rules" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="18" LineSpacing="6">
+                        <CheckBox IsChecked="{Binding AutoDeduplicate}" Content="Auto-deduplicate bulk input" />
+                        <CheckBox IsChecked="{Binding FlagDisposableDomains}" Content="Flag disposable email domains" />
+                        <CheckBox IsChecked="{Binding SkipSmtpForDisposable}" Content="Skip SMTP probe for disposable domains" />
+                        <CheckBox IsChecked="{Binding FlagRoleBasedAddresses}" Content="Flag role-based addresses (admin@, info@...)" />
+                      </WrapPanel>
+                      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="4">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Custom Disposable Domains (comma-separated)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Whitelisted Domains (never flagged disposable)" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+
+                        <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding CustomDisposableDomains}" PlaceholderText="e.g. spamdomain.xyz, tempbox.test" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding WhitelistedDomains}" PlaceholderText="e.g. company.com, partner.org" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- UI Animations, Cache & Updates -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="10">
+                      <TextBlock Text="Interface Animations, Cache &amp; Portable Updates" FontSize="13" FontWeight="SemiBold" Foreground="#e6edf3" />
+                      <StackPanel Spacing="6">
+                        <CheckBox IsChecked="{Binding ForceSmoothAnimations}">
+                          <TextBlock Text="Force Smooth Animations (override Windows 'Animation effects' Off; applies immediately)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding ReducedMotion}">
+                          <TextBlock Text="Reduced Motion (disable UI transitions; mutually exclusive with Force Smooth Animations)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox IsChecked="{Binding AutoCheckUpdates}">
+                          <TextBlock Text="Automatically check GitHub Releases for CheckUS updates on startup" TextWrapping="Wrap" />
+                        </CheckBox>
+                      </StackPanel>
+
+                      <Border Background="#21262d" Height="1" Margin="0,2" />
+
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap">
+                          <Run Text="Cached Domain MX / Catch-All entries: " />
+                          <Run Text="{Binding MxCacheCount}" Foreground="#58a6ff" FontWeight="SemiBold" />
+                        </TextBlock>
+                        <Button Grid.Column="1" Classes="btn" Command="{Binding OpenDataFolderCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:HugeIcon IconName="folder-01" Width="13" Height="13" Foreground="#e3b341" />
+                            <TextBlock Text="Open data/" />
+                          </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Classes="btn btn-danger" Command="{Binding RequestClearMxCacheCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:HugeIcon IconName="delete-02" Width="13" Height="13" Foreground="#f85149" />
+                            <TextBlock Text="Clear MX Cache" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+
+            </Grid>
+
+            <!-- HORIZONTAL RESIZE SPLITTER FOR BOTTOM LIVE LOGS DRAWER -->
+            <Border Grid.Row="1"
+                    Classes="splitter-h"
+                    IsVisible="{Binding IsLogsDrawerOpen}"
+                    PointerPressed="LogsSplitter_OnPointerPressed"
+                    PointerMoved="LogsSplitter_OnPointerMoved"
+                    PointerReleased="LogsSplitter_OnPointerReleased" />
+
+            <!-- COLLAPSIBLE BOTTOM LIVE LOGS DRAWER -->
+            <Border Grid.Row="2"
+                    IsVisible="{Binding IsLogsDrawerOpen}"
+                    Height="{Binding LogsDrawerHeight}"
+                    Background="#010409"
+                    BorderBrush="#30363d"
+                    BorderThickness="0">
+              <Grid RowDefinitions="30,*">
+                <Border Grid.Row="0" Background="#161b22" BorderBrush="#30363d" BorderThickness="0,0,0,1" Padding="10,0">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                      <ctrl:HugeIcon IconName="computer-terminal-01" Width="13" Height="13" Foreground="#e3b341" />
+                      <TextBlock Text="LIVE LOGS (SMTP &amp; SOCKS5)" FontSize="11" FontWeight="SemiBold" Foreground="#e6edf3" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                      <Button Classes="icon-btn" Command="{Binding ClearLogsCommand}" ToolTip.Tip="Clear Live Logs">
+                        <ctrl:HugeIcon IconName="delete-02" Width="13" Height="13" Foreground="#f85149" />
+                      </Button>
+                      <Button Classes="icon-btn" Command="{Binding ToggleLogsDrawerCommand}" ToolTip.Tip="Close Logs Drawer">
+                        <ctrl:HugeIcon IconName="cancel-01" Width="13" Height="13" Foreground="#8b949e" />
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <ListBox x:Name="DrawerLogsListBox" Grid.Row="1" Classes="results-list" ItemsSource="{Binding FilteredLogs}" Margin="6,4">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LogRowViewModel">
+                      <Grid ColumnDefinitions="82,56,74,*" Margin="2,1">
+                        <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontSize="10.5" Foreground="#7d8590" />
+                        <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding LevelBrush}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Source}" FontSize="10.5" Foreground="#8b949e" />
+                        <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="10.5" Foreground="#e6edf3" TextTrimming="CharacterEllipsis" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- VERTICAL RESIZE SPLITTER FOR RIGHT INSPECTOR -->
+          <Border Grid.Column="2"
+                  Classes="splitter-v"
+                  IsVisible="{Binding IsInspectorOpen}"
+                  PointerPressed="InspectorSplitter_OnPointerPressed"
+                  PointerMoved="InspectorSplitter_OnPointerMoved"
+                  PointerReleased="InspectorSplitter_OnPointerReleased" />
+
+          <!-- RIGHT DOCK INSPECTOR PANEL -->
+          <Border Grid.Column="3"
+                  Width="{Binding InspectorWidth}"
+                  IsVisible="{Binding IsInspectorOpen}"
+                  Background="#161b22"
+                  BorderBrush="#30363d"
+                  BorderThickness="0">
+            <Grid RowDefinitions="34,*">
+              <Border Grid.Row="0" Background="#0d1117" BorderBrush="#30363d" BorderThickness="0,0,0,1" Padding="12,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <ctrl:HugeIcon IconName="sliders-horizontal" Width="13" Height="13" Foreground="#58a6ff" />
+                    <TextBlock Text="MAILBOX INSPECTOR" FontSize="11" FontWeight="SemiBold" Foreground="#e6edf3" />
+                  </StackPanel>
+                  <Button Grid.Column="1"
+                          Classes="icon-btn"
+                          Click="CopySelectedEmail_OnClick"
+                          IsEnabled="{Binding HasSelectedResult}"
+                          ToolTip.Tip="Copy Selected Email">
+                    <ctrl:HugeIcon IconName="copy-01" Width="13" Height="13" Foreground="#8b949e" />
+                  </Button>
+                </Grid>
+              </Border>
+
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12">
+                <StackPanel Spacing="10">
+                  <!-- Empty Placeholder -->
+                  <Border IsVisible="{Binding !HasSelectedResult}" Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="18,22">
+                    <StackPanel Spacing="8" HorizontalAlignment="Center">
+                      <ctrl:HugeIcon IconName="mail-at-sign-01" Width="26" Height="26" Foreground="#7d8590" HorizontalAlignment="Center" />
+                      <TextBlock Text="No Mailbox Selected" FontSize="12.5" FontWeight="SemiBold" Foreground="#e6edf3" HorizontalAlignment="Center" />
+                      <TextBlock Text="Select any email row to inspect DNS MX, Catch-All, SOCKS5 route, and zero-send SMTP transcript."
+                                 FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap" TextAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Selected Row Details (wrapper keeps MainWindowViewModel DataContext for IsVisible) -->
+                  <Panel IsVisible="{Binding HasSelectedResult}">
+                    <StackPanel Spacing="10" DataContext="{Binding SelectedResult}">
+                      <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="10">
+                        <StackPanel Spacing="6">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <Border Background="{Binding StatusBackground}" BorderBrush="{Binding StatusBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left">
+                              <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ctrl:HugeIcon IconName="{Binding StatusIcon}" Width="12" Height="12" Foreground="{Binding StatusForeground}" />
+                                <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="Bold" Foreground="{Binding StatusForeground}" />
+                              </StackPanel>
+                            </Border>
+                            <TextBlock Grid.Column="1" FontSize="12" FontWeight="Bold" Foreground="{Binding StatusForeground}" VerticalAlignment="Center">
+                              <Run Text="Score " />
+                              <Run Text="{Binding Score}" />
+                            </TextBlock>
+                          </Grid>
+                          <SelectableTextBlock Text="{Binding Email}" FontSize="12.5" FontWeight="SemiBold" Foreground="#e6edf3" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Reason}" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" />
+                          <Border IsVisible="{Binding HasTypoSuggestion}" Background="#26e3b341" BorderBrush="#66e3b341" BorderThickness="1" CornerRadius="4" Padding="7,4">
+                            <TextBlock FontSize="11" Foreground="#e3b341" TextWrapping="Wrap">
+                              <Run Text="Did you mean: " />
+                              <Run Text="{Binding TypoSuggestion}" FontWeight="Bold" />
+                            </TextBlock>
+                          </Border>
+                        </StackPanel>
+                      </Border>
+
+                      <!-- Probe Details Table -->
+                      <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="6" Padding="10">
+                        <Grid ColumnDefinitions="105,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="5">
+                          <TextBlock Grid.Row="0" Grid.Column="0" Text="Domain" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Domain}" FontSize="11" Foreground="#e6edf3" TextTrimming="CharacterEllipsis" />
+
+                          <TextBlock Grid.Row="1" Grid.Column="0" Text="Primary MX" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MxHost}" FontSize="11" Foreground="#58a6ff" TextTrimming="CharacterEllipsis" />
+
+                          <TextBlock Grid.Row="2" Grid.Column="0" Text="SMTP Code" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SmtpCodeText}" FontSize="11" Foreground="#e6edf3" />
+
+                          <TextBlock Grid.Row="3" Grid.Column="0" Text="Route" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ProxyUsed}" FontSize="11" Foreground="{Binding RouteBrush}" TextTrimming="CharacterEllipsis" />
+
+                          <TextBlock Grid.Row="4" Grid.Column="0" Text="Catch-All" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CatchAllText}" FontSize="11" Foreground="#e3b341" />
+
+                          <TextBlock Grid.Row="5" Grid.Column="0" Text="STARTTLS" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding StartTlsText}" FontSize="11" Foreground="{Binding StartTlsBrush}" />
+
+                          <TextBlock Grid.Row="6" Grid.Column="0" Text="Duration" FontSize="11" Foreground="#7d8590" />
+                          <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding DurationText}" FontSize="11" Foreground="#8b949e" />
+                        </Grid>
+                      </Border>
+
+                      <!-- MX Records -->
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="DNS MX RECORDS" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" />
+                        <Border Classes="console-box" Padding="8">
+                          <SelectableTextBlock Text="{Binding MxRecordsSummary}" FontSize="11" Foreground="#58a6ff" TextWrapping="Wrap" />
+                        </Border>
+                      </StackPanel>
+
+                      <!-- Zero-Send SMTP Transcript -->
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="SMTP ZERO-SEND TRANSCRIPT" FontSize="10.5" FontWeight="SemiBold" Foreground="#7d8590" />
+                        <Border Classes="console-box" Padding="8">
+                          <SelectableTextBlock Text="{Binding TranscriptText}" FontSize="10.5" Foreground="#e6edf3" TextWrapping="Wrap" />
+                        </Border>
+                      </StackPanel>
+                    </StackPanel>
+                  </Panel>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- ==================== BOTTOM STATUS BAR ==================== -->
+        <Border Grid.Row="2" Background="#161b22" BorderBrush="#30363d" BorderThickness="0,1,0,0" Padding="12,0">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <TextBlock Text="{Binding RunStatusText}" FontSize="11" Foreground="#8b949e" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+              <TextBlock Text="{Binding ActiveRouteBadgeText}" FontSize="11" Foreground="{Binding ActiveRouteBadgeBrush}" />
+              <TextBlock Text="Zero-Send (No DATA)" FontSize="11" Foreground="#3fb950" />
+              <TextBlock Text="Portable data/" FontSize="11" Foreground="#7d8590" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- ==================== IN-APP TOAST OVERLAY (ZERO OS MESSAGEBOX) ==================== -->
+    <ItemsControl ItemsSource="{Binding Toasts}"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Bottom"
+                  Margin="0,0,18,34"
+                  Width="360">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ToastItemViewModel">
+          <Border Background="#161b22"
+                  BorderBrush="{Binding BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Padding="12,10"
+                  Margin="0,6,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <ctrl:HugeIcon Grid.Column="0" IconName="{Binding IconName}" Width="16" Height="16" Foreground="{Binding AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="#e6edf3" />
+                <TextBlock Text="{Binding Message}" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2"
+                      Classes="icon-btn"
+                      Width="22"
+                      Height="22"
+                      VerticalAlignment="Top"
+                      Command="{Binding $parent[Window].DataContext.DismissToastCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="Dismiss">
+                <ctrl:HugeIcon IconName="cancel-01" Width="11" Height="11" Foreground="#7d8590" />
+              </Button>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- ==================== CUSTOM CONFIRMATION MODAL ==================== -->
+    <Border IsVisible="{Binding IsConfirmModalOpen}" Background="#B8010409">
+      <Border Background="#161b22"
+              BorderBrush="#30363d"
+              BorderThickness="1"
+              CornerRadius="10"
+              Width="440"
+              Padding="20"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ctrl:HugeIcon IconName="alert-02" Width="20" Height="20" Foreground="#e3b341" />
+            <TextBlock Text="{Binding ConfirmTitle}" FontSize="14.5" FontWeight="Bold" Foreground="#e6edf3" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="{Binding ConfirmMessage}" FontSize="12" Foreground="#8b949e" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Classes="btn" Command="{Binding ConfirmModalCancelCommand}" Content="Cancel" />
+            <Button Classes="btn btn-danger" Command="{Binding ConfirmModalProceedCommand}" Content="{Binding ConfirmButtonText}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ==================== CUSTOM ABOUT & UPDATER MODAL (GITHUB DARK CARD) ==================== -->
+    <Border IsVisible="{Binding IsAboutModalOpen}" Background="#B8010409">
+      <Border Background="#161b22"
+              BorderBrush="#30363d"
+              BorderThickness="1"
+              CornerRadius="12"
+              Width="580"
+              MaxHeight="740"
+              Padding="20"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14">
+            <!-- Header -->
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Image Grid.Column="0" Source="avares://CheckUS/Assets/appicon.png" Width="46" Height="46" Margin="0,0,12,0" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="CheckUS" FontSize="17" FontWeight="Bold" Foreground="#e6edf3" />
+                  <Border Background="#2458a6ff" BorderBrush="#6658a6ff" BorderThickness="1" CornerRadius="10" Padding="8,1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AppVersionBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#58a6ff" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="Portable Bulk Email Validator · Zero-Send SMTP Port 25 &amp; SOCKS5 Proxy" FontSize="11.5" Foreground="#8b949e" />
+                <TextBlock Text=".NET 10 · Avalonia UI 12.2 · CommunityToolkit.Mvvm · Ioskeley Mono" FontSize="10.5" Foreground="#7d8590" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="icon-btn" VerticalAlignment="Top" Command="{Binding CloseAboutModalCommand}" ToolTip.Tip="Close About">
+                <ctrl:HugeIcon IconName="cancel-01" Width="14" Height="14" Foreground="#8b949e" />
+              </Button>
+            </Grid>
+
+            <!-- Application Update Card -->
+            <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <ctrl:HugeIcon IconName="rocket-01" Width="15" Height="15" Foreground="#3fb950" />
+                    <TextBlock Text="Application Update" FontSize="12.5" FontWeight="SemiBold" Foreground="#e6edf3" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="btn" Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding !IsCheckingUpdate}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="refresh" Width="12" Height="12" Foreground="#58a6ff" />
+                        <TextBlock Text="Check for Updates" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="btn btn-success"
+                            IsVisible="{Binding HasAvailableUpdate}"
+                            Command="{Binding DownloadAndRestartUpdateCommand}"
+                            IsEnabled="{Binding !IsDownloadingUpdate}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:HugeIcon IconName="download-01" Width="12" Height="12" Foreground="#ffffff" />
+                        <TextBlock Text="Update &amp; Restart" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{Binding UpdateStatusText}" FontSize="11.5" Foreground="#8b949e" TextWrapping="Wrap" />
+                <ProgressBar IsVisible="{Binding IsDownloadingUpdate}" Value="{Binding UpdateDownloadProgress}" Maximum="100" Height="5" Foreground="#3fb950" Background="#21262d" />
+                <CheckBox IsChecked="{Binding AutoCheckUpdates}" Content="Automatically check GitHub Releases on startup" FontSize="11.5" />
+              </StackPanel>
+            </Border>
+
+            <!-- Metadata Key-Value Table (Zero Underlines) -->
+            <Border Background="#0d1117" BorderBrush="#30363d" BorderThickness="1" CornerRadius="8" Padding="12">
+              <Grid ColumnDefinitions="115,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="11.5" Foreground="#7d8590" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding AppVersion}" FontSize="11.5" Foreground="#e6edf3" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Developer" FontSize="11.5" Foreground="#7d8590" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="Aozora Kenzu" FontSize="11.5" Foreground="#e6edf3" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Organization" FontSize="11.5" Foreground="#7d8590" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="AKZ Team" FontSize="11.5" Foreground="#e6edf3" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Email" FontSize="11.5" Foreground="#7d8590" />
+                <Button Grid.Row="3" Grid.Column="1" Classes="link-btn" Content="aozora@botsec.dev" Command="{Binding OpenUrlCommand}" CommandParameter="mailto:aozora@botsec.dev" />
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Website" FontSize="11.5" Foreground="#7d8590" />
+                <Button Grid.Row="4" Grid.Column="1" Classes="link-btn" Content="https://botsec.dev" Command="{Binding OpenUrlCommand}" CommandParameter="https://botsec.dev" />
+
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Telegram" FontSize="11.5" Foreground="#7d8590" />
+                <Button Grid.Row="5" Grid.Column="1" Classes="link-btn" Content="@AozoraKZ" Command="{Binding OpenUrlCommand}" CommandParameter="https://t.me/AozoraKZ" />
+
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="GitHub" FontSize="11.5" Foreground="#7d8590" />
+                <Button Grid.Row="6" Grid.Column="1" Classes="link-btn" Content="https://github.com/aozora-kenzu/CheckUS" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/aozora-kenzu/CheckUS" />
+
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="License" FontSize="11.5" Foreground="#7d8590" />
+                <TextBlock Grid.Row="7" Grid.Column="1" Text="MIT License (Copyright (c) 2026 Aozora Kenzu / AKZ Team)" FontSize="11.5" Foreground="#e6edf3" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="8" Grid.Column="0" Text="Stack" FontSize="11.5" Foreground="#7d8590" />
+                <TextBlock Grid.Row="8" Grid.Column="1" Text=".NET 10 + Avalonia UI 12.2.1 + CommunityToolkit.Mvvm" FontSize="11.5" Foreground="#e6edf3" />
+
+                <TextBlock Grid.Row="9" Grid.Column="0" Text="App Folder" FontSize="11.5" Foreground="#7d8590" />
+                <SelectableTextBlock Grid.Row="9" Grid.Column="1" Text="{Binding AppFolderPath}" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="10" Grid.Column="0" Text="Data Folder" FontSize="11.5" Foreground="#7d8590" />
+                <SelectableTextBlock Grid.Row="10" Grid.Column="1" Text="{Binding DataFolderPath}" FontSize="11" Foreground="#8b949e" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+
+            <!-- Bottom Action Buttons -->
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="btn" Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/aozora-kenzu">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctrl:HugeIcon IconName="external-link" Width="13" Height="13" Foreground="#58a6ff" />
+                    <TextBlock Text="GitHub Profile" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="btn" Command="{Binding OpenUrlCommand}" CommandParameter="https://t.me/AozoraKZ">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctrl:HugeIcon IconName="arrow-up-right-01" Width="13" Height="13" Foreground="#3fb950" />
+                    <TextBlock Text="Telegram" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="btn btn-primary" Command="{Binding CloseAboutModalCommand}" Content="Close" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Border>
+
+    <!-- ==================== 8-DIRECTIONAL FRAMELESS RESIZE GRIPS ==================== -->
+    <Grid x:Name="ResizeBorderOverlay" RowDefinitions="4,*,4" ColumnDefinitions="4,*,4">
+      <Border Grid.Row="0" Grid.Column="0" Background="Transparent" Cursor="TopLeftCorner" Tag="TopLeft" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="0" Grid.Column="1" Background="Transparent" Cursor="SizeNorthSouth" Tag="Top" Margin="2,0,120,0" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="0" Grid.Column="2" Background="Transparent" Cursor="TopRightCorner" Tag="TopRight" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="1" Grid.Column="0" Background="Transparent" Cursor="SizeWestEast" Tag="Left" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="1" Grid.Column="2" Background="Transparent" Cursor="SizeWestEast" Tag="Right" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="2" Grid.Column="0" Background="Transparent" Cursor="BottomLeftCorner" Tag="BottomLeft" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="2" Grid.Column="1" Background="Transparent" Cursor="SizeNorthSouth" Tag="Bottom" PointerPressed="ResizeEdge_OnPointerPressed" />
+      <Border Grid.Row="2" Grid.Column="2" Background="Transparent" Cursor="BottomRightCorner" Tag="BottomRight" PointerPressed="ResizeEdge_OnPointerPressed" />
+    </Grid>
+
+  </Grid>
+</Window>
