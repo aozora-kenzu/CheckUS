@@ -636,8 +636,8 @@ public sealed class BulkValidationEngine
             return proxies[0];
         }
 
-        var idx = Interlocked.Increment(ref _proxyRotationIndex);
-        var normalized = (idx & int.MaxValue) % proxies.Count;
+        var idx = unchecked((uint)(Interlocked.Increment(ref _proxyRotationIndex) - 1));
+        var normalized = (int)(idx % (uint)proxies.Count);
         return proxies[normalized];
     }
 

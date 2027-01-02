@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using CheckUS.Core.Models;
 using CheckUS.Core.Services.ImportExport;
 using CheckUS.Core.Services.Logging;
@@ -251,6 +253,103 @@ public sealed class StorageSecurityUpdaterTests
         var validHex = new string('a', 64);
         Assert.Equal(validHex, GitHubUpdateService.ExtractSha256Hex($"{validHex}  CheckUS.exe\r\n"));
         Assert.Null(GitHubUpdateService.ExtractSha256Hex("malformed-checksum"));
+    }
+
+    [Fact]
+    public async Task GitHubUpdateService_DownloadAndVerifyUpdateAsync_FailsClosedWhenChecksumMissingAndVerifiesHash()
+    {
+        var tempDir = CreateTempDir();
+        try
+        {
+            var exeBytes = "fake-portable-exe-payload"u8.ToArray();
+            var expectedSha = Convert.ToHexString(SHA256.HashData(exeBytes)).ToLowerInvariant();
+            var exeRequested = false;
+
+            var handler = new StubHttpMessageHandler(req =>
+            {
+                var uri = req.RequestUri!.ToString();
+                if (uri.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent($"{expectedSha}  CheckUS.exe\n")
+                    };
+                }
+
+                if (uri.EndsWith(".badsha", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent($"{new string('0', 64)}  CheckUS.exe\n")
+                    };
+                }
+
+                exeRequested = true;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(exeBytes)
+                };
+            });
+
+            using var http = new HttpClient(handler);
+            var paths = new PortablePaths(tempDir);
+            var logger = new ActivityLogService(paths);
+            var updater = new GitHubUpdateService(http, paths, logger);
+
+            // 1. Missing SHA-256 URL must fail-closed without downloading binary
+            var missingSha = await updater.DownloadAndVerifyUpdateAsync(new UpdateCheckResult
+            {
+                Success = true,
+                UpdateAvailable = true,
+                LatestVersion = "2.0.0",
+                ExeDownloadUrl = "https://example.invalid/CheckUS.exe",
+                Sha256DownloadUrl = null
+            });
+
+            Assert.False(missingSha.Success);
+            Assert.Null(missingSha.StagedExePath);
+            Assert.Contains("fail-closed", missingSha.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.False(exeRequested);
+
+            // 2. Mismatched SHA-256 must fail and clean up staged file
+            var mismatch = await updater.DownloadAndVerifyUpdateAsync(new UpdateCheckResult
+            {
+                Success = true,
+                UpdateAvailable = true,
+                LatestVersion = "2.0.0",
+                ExeDownloadUrl = "https://example.invalid/CheckUS.exe",
+                Sha256DownloadUrl = "https://example.invalid/CheckUS.exe.badsha"
+            });
+
+            Assert.False(mismatch.Success);
+            Assert.Null(mismatch.StagedExePath);
+            Assert.Contains("verification failed", mismatch.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.False(File.Exists(Path.Combine(paths.UpdatesDirectory, "CheckUS-2.0.0.exe.new")));
+
+            // 3. Matching SHA-256 succeeds and stages file
+            var ok = await updater.DownloadAndVerifyUpdateAsync(new UpdateCheckResult
+            {
+                Success = true,
+                UpdateAvailable = true,
+                LatestVersion = "2.0.0",
+                ExeDownloadUrl = "https://example.invalid/CheckUS.exe",
+                Sha256DownloadUrl = "https://example.invalid/CheckUS.exe.sha256"
+            });
+
+            Assert.True(ok.Success, ok.Message);
+            Assert.NotNull(ok.StagedExePath);
+            Assert.True(File.Exists(ok.StagedExePath));
+        }
+        finally
+        {
+            TryDeleteDir(tempDir);
+        }
+    }
+
+    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(responder(request));
     }
 
     private static string CreateTempDir()

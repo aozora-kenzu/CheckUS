@@ -1584,12 +1584,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (_filteredSet.Add(row))
             {
                 FilteredResults.Add(row);
+                SelectedResult ??= row;
                 NotifyResultsStateChanged();
             }
         }
         else if (_filteredSet.Remove(row))
         {
             FilteredResults.Remove(row);
+            if (ReferenceEquals(SelectedResult, row))
+            {
+                SelectedResult = FilteredResults.FirstOrDefault();
+            }
             NotifyResultsStateChanged();
         }
     }
@@ -1616,6 +1621,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (prevSelected is not null && _filteredSet.Contains(prevSelected))
         {
             SelectedResult = prevSelected;
+        }
+        else
+        {
+            SelectedResult = FilteredResults.FirstOrDefault();
         }
 
         NotifyResultsStateChanged();

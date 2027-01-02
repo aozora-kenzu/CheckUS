@@ -26,6 +26,7 @@ public sealed class Socks5TestResult
 public static class Socks5TcpConnector
 {
     private const byte SocksVersion5 = 0x05;
+    private const byte AuthSubnegotiationVersion = 0x01;
     private const byte AuthNone = 0x00;
     private const byte AuthUsernamePassword = 0x02;
     private const byte AuthNoAcceptable = 0xFF;
@@ -106,7 +107,7 @@ public static class Socks5TcpConnector
                 }
 
                 var authPacket = new byte[3 + userBytes.Length + passBytes.Length];
-                authPacket[0] = 0x01;
+                authPacket[0] = AuthSubnegotiationVersion;
                 authPacket[1] = (byte)userBytes.Length;
                 Buffer.BlockCopy(userBytes, 0, authPacket, 2, userBytes.Length);
                 authPacket[2 + userBytes.Length] = (byte)passBytes.Length;
@@ -117,6 +118,10 @@ public static class Socks5TcpConnector
 
                 var authReply = new byte[2];
                 await ReadExactAsync(stream, authReply, token);
+                if (authReply[0] != AuthSubnegotiationVersion)
+                {
+                    throw new IOException($"Invalid SOCKS5 auth reply version: 0x{authReply[0]:X2}.");
+                }
                 if (authReply[1] != 0x00)
                 {
                     throw new UnauthorizedAccessException($"SOCKS5 username/password authentication rejected (0x{authReply[1]:X2}).");

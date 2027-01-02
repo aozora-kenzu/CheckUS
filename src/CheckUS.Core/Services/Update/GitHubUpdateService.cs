@@ -136,21 +136,22 @@ public sealed class GitHubUpdateService
             return (false, null, "Release does not contain a CheckUS.exe portable binary.");
         }
 
+        if (string.IsNullOrWhiteSpace(update.Sha256DownloadUrl))
+        {
+            return (false, null, "Release does not contain a CheckUS.exe.sha256 checksum file (aborted fail-closed).");
+        }
+
         _paths.EnsureDirectories();
         var stagedExe = Path.Combine(_paths.UpdatesDirectory, $"CheckUS-{update.LatestVersion}.exe.new");
 
         try
         {
-            // 1. Unduh SHA-256 terlebih dahulu bila tersedia
-            string? expectedHash = null;
-            if (!string.IsNullOrWhiteSpace(update.Sha256DownloadUrl))
+            // 1. Unduh SHA-256 terlebih dahulu secara wajib (fail-closed)
+            var shaText = await _http.GetStringAsync(update.Sha256DownloadUrl, ct);
+            var expectedHash = ExtractSha256Hex(shaText);
+            if (string.IsNullOrWhiteSpace(expectedHash))
             {
-                var shaText = await _http.GetStringAsync(update.Sha256DownloadUrl, ct);
-                expectedHash = ExtractSha256Hex(shaText);
-                if (string.IsNullOrWhiteSpace(expectedHash))
-                {
-                    return (false, null, "Checksum file CheckUS.exe.sha256 is malformed (aborted fail-closed).");
-                }
+                return (false, null, "Checksum file CheckUS.exe.sha256 is malformed (aborted fail-closed).");
             }
 
             // 2. Unduh binary dengan pelaporan progres
@@ -175,17 +176,14 @@ public sealed class GitHubUpdateService
                 }
             }
 
-            // 3. Verifikasi SHA-256
-            if (!string.IsNullOrWhiteSpace(expectedHash))
+            // 3. Verifikasi SHA-256 secara wajib (fail-closed)
+            var actualHash = ComputeFileSha256(stagedExe);
+            if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
             {
-                var actualHash = ComputeFileSha256(stagedExe);
-                if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    try { File.Delete(stagedExe); } catch { }
-                    return (false, null, $"SHA-256 verification failed! Expected {expectedHash[..12]}..., got {actualHash[..12]}...");
-                }
-                _logger.Ok("Updater", $"Verified SHA-256 checksum ({actualHash[..16]}...).");
+                try { File.Delete(stagedExe); } catch { }
+                return (false, null, $"SHA-256 verification failed! Expected {expectedHash[..12]}..., got {actualHash[..12]}...");
             }
+            _logger.Ok("Updater", $"Verified SHA-256 checksum ({actualHash[..16]}...).");
 
             return (true, stagedExe, $"Downloaded v{update.LatestVersion} and verified integrity.");
         }

@@ -172,6 +172,115 @@ public sealed class Socks5AndSmtpProbeTests
     }
 
     [Fact]
+    public async Task Socks5Connector_InvalidAuthReplyVersion_ThrowsIOException()
+    {
+        await using var badAuthVersionServer = new MockTcpServer(async (client, ct) =>
+        {
+            using (client)
+            await using (var stream = client.GetStream())
+            {
+                var head = new byte[2];
+                await ReadExactAsync(stream, head, ct);
+                var methods = new byte[head[1]];
+                await ReadExactAsync(stream, methods, ct);
+
+                // Select username/password auth (0x02)
+                await stream.WriteAsync(new byte[] { 0x05, 0x02 }, ct);
+
+                // Read client auth subnegotiation packet
+                var authHead = new byte[2];
+                await ReadExactAsync(stream, authHead, ct);
+                var uBytes = new byte[authHead[1]];
+                await ReadExactAsync(stream, uBytes, ct);
+                var pLen = new byte[1];
+                await ReadExactAsync(stream, pLen, ct);
+                var pBytes = new byte[pLen[0]];
+                await ReadExactAsync(stream, pBytes, ct);
+
+                // Reply with invalid RFC 1929 version byte (0x05 instead of 0x01), status OK (0x00)
+                await stream.WriteAsync(new byte[] { 0x05, 0x00 }, ct);
+                await stream.FlushAsync(ct);
+            }
+        });
+
+        var proxy = new Socks5ProxyEndpoint
+        {
+            Host = "127.0.0.1",
+            Port = badAuthVersionServer.Port,
+            Username = "alice",
+            Password = "secret"
+        };
+
+        var ex = await Assert.ThrowsAsync<IOException>(() =>
+            Socks5TcpConnector.ConnectWithDiagnosticsAsync(proxy, "127.0.0.1", 25, TimeSpan.FromSeconds(5), CancellationToken.None));
+        Assert.Contains("auth reply version", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BulkValidationEngine_RotatePool_StartsAtFirstProxyInOrder()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "CheckUS_PoolOrderTest_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var receivedCommands = new ConcurrentBag<string>();
+            await using var smtpServer = StartMockSmtpServer(receivedCommands, _ => "250 2.1.5 OK");
+            await using var proxy1 = StartMockSocks5Server(requiredUser: null, requiredPass: null);
+            await using var proxy2 = StartMockSocks5Server(requiredUser: null, requiredPass: null);
+
+            var dns = new DnsMxResolver();
+            dns.LoadCache(
+            [
+                new DomainLookupCacheEntry
+                {
+                    Domain = "pool.local",
+                    MxRecords = [new MxRecordEntry(10, "127.0.0.1")],
+                    CachedAtUtc = DateTimeOffset.UtcNow
+                }
+            ]);
+
+            var logger = new ActivityLogService(new PortablePaths(tempDir));
+            var protector = new DpapiSecretProtector();
+            var engine = new BulkValidationEngine(dns, new SmtpProbeClient(), protector, logger);
+
+            var items = new List<EmailValidationResult>
+            {
+                new() { OriginalInput = "one@pool.local", Email = "one@pool.local" },
+                new() { OriginalInput = "two@pool.local", Email = "two@pool.local" },
+                new() { OriginalInput = "three@pool.local", Email = "three@pool.local" }
+            };
+
+            await engine.RunBulkAsync(
+                items,
+                new AppSettings
+                {
+                    ValidationDepth = ValidationDepth.FullSmtp,
+                    SmtpPort = smtpServer.Port,
+                    UseStartTls = false,
+                    EnableCatchAllDetection = false,
+                    MaxConcurrency = 1,
+                    PerDomainConcurrency = 1,
+                    PerDomainDelayMs = 0,
+                    SmtpTimeoutSeconds = 5,
+                    ProxyMode = Socks5ProxyMode.RotatePool,
+                    Socks5ProxyPoolEncrypted = protector.Protect($"127.0.0.1:{proxy1.Port}\n127.0.0.1:{proxy2.Port}")
+                },
+                onItemUpdated: null,
+                onStatsUpdated: null,
+                CancellationToken.None);
+
+            Assert.All(items, i => Assert.Equal(ValidationStatus.Valid, i.Status));
+            Assert.Contains($":{proxy1.Port}", items[0].ProxyUsed);
+            Assert.Contains($":{proxy2.Port}", items[1].ProxyUsed);
+            Assert.Contains($":{proxy1.Port}", items[2].ProxyUsed);
+        }
+        finally
+        {
+            try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    [Fact]
     public async Task BulkValidationEngine_TimeoutAndPolicyUnknown_ClassifiesIntoUncheckAndUnknown()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), "CheckUS_BulkTest_" + Guid.NewGuid().ToString("N")[..8]);

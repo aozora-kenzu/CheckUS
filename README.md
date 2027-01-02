@@ -2,7 +2,7 @@
 
 <img src="src/CheckUS.App/Assets/appicon.png" alt="CheckUS Logo" width="96" height="96" />
 
-<h1>CheckUS v1 (v1.0.0)</h1>
+<h1>CheckUS v1 (v1.0.1)</h1>
 
 <p><strong>Native Portable Windows Bulk Email Validator with Zero-Send SMTP Port 25 &amp; SOCKS5 Proxy</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; Zero WebView2 Overhead &middot; Strict GitHub Dark Zed-Inspired Workspace &amp; Ioskeley Mono</p>
@@ -87,7 +87,7 @@ CheckUS verifies mailbox existence at the SMTP envelope layer (`EHLO`/`HELO` -> 
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `CheckUS.exe` or `CheckUS-v1.0.0-win-x64-portable.zip` from the [Releases](https://github.com/aozora-kenzu/CheckUS/releases) page (verify with `CheckUS.exe.sha256`) and place `CheckUS.exe` in any writable folder (e.g., `D:\Tools\CheckUS\`).
+Download either the standalone `CheckUS.exe` or `CheckUS-v1.0.1-win-x64-portable.zip` from the [Releases](https://github.com/aozora-kenzu/CheckUS/releases) page (verify with `CheckUS.exe.sha256`) and place `CheckUS.exe` in any writable folder (e.g., `D:\Tools\CheckUS\`).
 
 All settings, encrypted proxy credentials, caches, session history, exports, updates, and logs live strictly inside the portable `data/` folder alongside `CheckUS.exe` — with **zero** Windows Registry writes and **zero** `%AppData%` footprint:
 

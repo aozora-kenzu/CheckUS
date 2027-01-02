@@ -42,7 +42,7 @@ public sealed class App : Application
             var bulkEngine = new BulkValidationEngine(dnsResolver, smtpClient, protector, logger);
 
             var ver = Assembly.GetExecutingAssembly().GetName().Version;
-            var appVer = ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.0.0";
+            var appVer = ver is not null ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : "1.0.1";
             var userAgent = $"CheckUS/{appVer} (+https://github.com/aozora-kenzu/CheckUS)";
 
             var updaterHandler = new SocketsHttpHandler

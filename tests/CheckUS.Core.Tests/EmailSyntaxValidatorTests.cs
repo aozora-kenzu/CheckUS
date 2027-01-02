@@ -28,6 +28,9 @@ public sealed class EmailSyntaxValidatorTests
     [InlineData("double..dot@example.com")]
     [InlineData("user@invalid_domain")]
     [InlineData("user@domain.c")]
+    [InlineData("user@example.xn--")]
+    [InlineData("user@example.xn--a-")]
+    [InlineData("user@example.xn---a")]
     public void Analyze_InvalidAddresses_ReturnsInvalid(string input)
     {
         var result = EmailSyntaxValidator.Analyze(input);
@@ -42,6 +45,19 @@ public sealed class EmailSyntaxValidatorTests
         Assert.True(result.IsValid);
         Assert.Equal("xn--bcher-kva.de", result.AsciiDomain);
         Assert.Equal("user@xn--bcher-kva.de", result.NormalizedEmail);
+    }
+
+    [Theory]
+    [InlineData("user@почта.рф", "xn--80a1acny.xn--p1ai")]
+    [InlineData("user@测试.中国", "xn--0zwm56d.xn--fiqs8s")]
+    [InlineData("user@example.xn--p1ai", "example.xn--p1ai")]
+    public void Analyze_IdnWithPunycodeTld_ReturnsValid(string input, string expectedAsciiDomain)
+    {
+        var result = EmailSyntaxValidator.Analyze(input);
+
+        Assert.True(result.IsValid, result.Reason);
+        Assert.Equal(expectedAsciiDomain, result.AsciiDomain);
+        Assert.Equal($"user@{expectedAsciiDomain}", result.NormalizedEmail);
     }
 
     [Fact]
